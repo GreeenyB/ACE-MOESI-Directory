@@ -1,8 +1,8 @@
 # Đối Chiếu `Control.txt` & Báo Cáo Thực Thi `Directory Controller`
 
 **Ngày cập nhật:** `2026-12-16`  
-**Đặc tả tham chiếu:** [`Control.txt`](file:///D:/UIT/CE206/Directory%20Controller/Control.txt)  
-**Nguồn tham khảo đã rà soát:** [`CE206_MOESI_4Core_80MHz`](file:///D:/UIT/CE206/CE206_MOESI_4Core_80MHz), [`DA2`](file:///D:/UIT/CE206/DA2)
+**Đặc tả tham chiếu:** [`Control.txt`](../../Control.txt)  
+**Nguồn tham khảo đã rà soát:** `CE206_MOESI_4Core_80MHz`, `DA2` (local archive)
 
 ---
 
@@ -34,5 +34,5 @@
 
 ## 3. Hai Hạng Mục Cần Bạn Bổ Sung Khi Nối Toàn Hệ Thống
 
-1. **Sửa 2 dòng cuối bị lỗi chữ ở [`Control.txt`](file:///D:/UIT/CE206/Directory%20Controller/Control.txt#L75-L76)** để xác nhận nốt ràng buộc sau đoạn `"ReadUnique invalidates other copies, transfers ownership, sets IsShared=0..."`.
+1. **Sửa 2 dòng cuối bị lỗi chữ ở [`Control.txt`](../../Control.txt#L75-L76)** để xác nhận nốt ràng buộc sau đoạn `"ReadUnique invalidates other copies, transfers ownership, sets IsShared=0..."`.
 2. **Đưa mã nguồn `v1` (`doan2-m6-final`) vào máy** (RV32IA CPU + L1I/L1D 4-way 64B + L2 `16 KiB` + AXI4 + `fpga/vc707/`) nếu muốn ghép phần Directory Controller đã chuẩn ở đây vào lõi CPU và tổng hợp VC707 trên Vivado.
