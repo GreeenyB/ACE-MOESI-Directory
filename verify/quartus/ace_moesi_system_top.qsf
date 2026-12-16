@@ -1,0 +1,12 @@
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE115F29C7
+set_global_assignment -name TOP_LEVEL_ENTITY ace_moesi_system_top
+set_global_assignment -name VERILOG_FILE "../../rtl/interconnect/request_arbiter.v"
+set_global_assignment -name VERILOG_FILE "../../rtl/directory/directory_table.v"
+set_global_assignment -name VERILOG_FILE "../../rtl/ace/ace_directory_controller.v"
+set_global_assignment -name VERILOG_FILE "../../rtl/cache/ace_l1d_agent.v"
+set_global_assignment -name VERILOG_FILE "../../rtl/memory/backing_line_mem.v"
+set_global_assignment -name VERILOG_FILE "../../rtl/top/bist_exerciser.v"
+set_global_assignment -name VERILOG_FILE "../../rtl/top/ace_moesi_system_top.v"
+set_global_assignment -name SDC_FILE "ace_moesi_system_top.sdc"
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY "."

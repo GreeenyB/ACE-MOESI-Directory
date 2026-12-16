@@ -1,0 +1,22 @@
+# Simulation work & wave artifacts
+sim/work/
+sim/transcript
+sim/*.wlf
+sim/*.vstf
+
+# Quartus database & bulky/binary reports (keep .qpf/.qsf/.sdc/.summary)
+verify/quartus/db/
+verify/quartus/incremental_db/
+verify/quartus/*.rpt
+verify/quartus/*.smsg
+verify/quartus/*.pin
+verify/quartus/*.done
+verify/quartus/*.jdi
+verify/quartus/*.sof
+verify/quartus/*.pof
+verify/quartus/*.sld
+verify/quartus/c5_pin_model_dump.txt
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db

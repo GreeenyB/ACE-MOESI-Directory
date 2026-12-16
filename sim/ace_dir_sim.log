@@ -1,0 +1,32 @@
+# Model Technology ModelSim ALTERA vlog 10.1d Compiler 2012.11 Nov  2 2012
+# -- Compiling module request_arbiter
+# -- Compiling module directory_table
+# -- Compiling module ace_directory_controller
+# -- Compiling module tb_ace_directory_controller
+# 
+# Top level modules:
+# 	tb_ace_directory_controller
+# vsim -voptargs=+acc -onfinish stop -gNUM_CORES=4 work.tb_ace_directory_controller 
+# Loading work.tb_ace_directory_controller
+# Loading work.ace_directory_controller
+# Loading work.request_arbiter
+# Loading work.directory_table
+# ================================================================
+# SPARSE DIR ACE TB (N=4): CHECKS=24 | ERRORS=0 | SNOOPS=9
+# ================================================================
+# ** Note: $finish    : ../tb/ace/tb_ace_directory_controller.v(604)
+#    Time: 2516 ns  Iteration: 0  Instance: /tb_ace_directory_controller
+# Break in Module tb_ace_directory_controller at ../tb/ace/tb_ace_directory_controller.v line 604
+# Stopped at ../tb/ace/tb_ace_directory_controller.v line 604 
+# vsim -voptargs=+acc -onfinish stop -gNUM_CORES=8 work.tb_ace_directory_controller 
+# Loading work.tb_ace_directory_controller
+# Loading work.ace_directory_controller
+# Loading work.request_arbiter
+# Loading work.directory_table
+# ================================================================
+# SPARSE DIR ACE TB (N=8): CHECKS=24 | ERRORS=0 | SNOOPS=9
+# ================================================================
+# ** Note: $finish    : ../tb/ace/tb_ace_directory_controller.v(604)
+#    Time: 2516 ns  Iteration: 0  Instance: /tb_ace_directory_controller
+# Break in Module tb_ace_directory_controller at ../tb/ace/tb_ace_directory_controller.v line 604
+# Stopped at ../tb/ace/tb_ace_directory_controller.v line 604 

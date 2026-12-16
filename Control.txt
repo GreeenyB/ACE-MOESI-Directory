@@ -1,0 +1,76 @@
+## Summary
+
+
+
+- Preserve verified v1 at tag doan2-m6-final as the golden rollback baseline.
+
+- Reuse the qualified RV32IA CPU, private L1I, L1D storage/datapath, unchanged non-inclusive L2 storage/replacement, and hardened AXI4 line master.
+
+- Replace the custom Request/Probe/Response coherence path with 4-core AMBA ACE, a sparse directory, explicit Evict, and blocking directory back-invalidation.
+
+- Deliver functional correctness and a shared VC707 self-check/ILA demonstration at a constrained 80 MHz before area or frequency optimization.
+
+- No execution begins until explicit human confirmation. No files have been changed during planning.
+
+
+
+## Audit, Baseline, And Repository Workflow
+
+
+
+- Verified v1 passes all directed, directory, AXI, RV32IA, two/four-core, and RARS suites; its top also elaborates with NUM_CORES=8.
+
+- The senior reference is a hard-coded two-core snooping design, not an ACE or directory implementation. Its useful inheritance is CPU/cache/L2/AXI machinery; its coherence coordination must not be reused.
+
+- Reuse the v1-qualified fixes rather than reverting to the reference. The reference contains known ALU, JALR/fetch, AMO width/state, dirty-victim, probe-blocking, L2 victim, and AXI error-handling defects.
+
+- Keep v1 recoverable through its Git tag. Add verify/run_v1_regression.sh to reproduce its passing suites from a temporary detached worktree.
+
+- Record docs/baseline/v1/ evidence: commit/tag, tool versions, commands, results, active-RTL hashes, and reference-tree hashes.
+
+- Replace the incomplete reference manifest with a full 1,502-file snapshot manifest. Record the absent demo/fpga_demo_virtex7_vc707.mp4 as a known omission while continuing to enforce inventory and hashes.
+
+- Correct verify/run_final.sh and command permissions without weakening simulation or RTL checks.
+
+- Add docs/plans/015-ace-moesi-execplan.md before architectural RTL edits, with exact file allowlists and tests for each milestone.
+
+- Preserve old plans as superseded documents and preserve every v1 test. Do not modify references/ or the pre-existing .codex/config.toml change.
+
+- Final layout: rtl/{cpu,cache,ace,directory,interconnect,memory,top}, tb/{unit,ace,coherence,system}, tests/{asm,ace}, sim/, verify/, fpga/vc707/, and docs/{spec,verification,baseline,tracking,plans,report,archive}.
+
+- Track curated final deliverables in Git. Move raw report workspaces, duplicate-case folders, large research trees, generated archives, and superseded presentations to the ignored local archive/2026-12-pre-ace/.
+
+- Track docs/archive/2026-12-pre-ace-index.csv with original path, archive path, size, SHA-256, reason, and replacement. Do not delete historical bulk.
+
+
+
+## Frozen Architecture And Interfaces
+
+
+
+- Target hierarchy: RV32IA core plus noncoherent private L1I; coherent private L1D with ACE master; ACE interconnect and sparse directory; non-inclusive shared L2; 32-bit AXI4 to main memory.
+
+- Coherent geometry: 64-byte lines, 128-bit ACE data, four beats per line, four-way 16-set L1I/L1D. Internal 512-bit cache lines are serialized by ACE and AXI adapters.
+
+- Directory geometry: four ways and 64*NUM_CORES entries, giving 256 lines at four cores and 512 at eight. Store valid, tag, full-map sharers[NUM_CORES-1:0], owner_valid, owner, and replacement metadata explicitly.
+
+- L2 remains structurally unchanged at four-way, 64 sets, 64-byte lines, 16 KiB, including its storage and replacement policy. It is non-inclusive and may contain untracked L1I refills.
+
+- L2 eviction performs no L1D snoops and no directory back-invalidation. It discards clean data or performs its own dirty AXI writeback.
+
+- The sparse directory alone enforces inclusion over coherent L1D lines in both directions. Every valid non-invalid L1D line has a directory entry; directory replacement back-invalidates all listed holders before entry reuse.
+
+- Directory-derived classes are uncached, shared without owner, shared-owned, and unique-owned. E/M distinction remains in the owning cache; the directory tracks authority and ownership rather than performing write-through updates.
+
+- Concurrency: one outstanding L1D transaction per core and one global directory transaction. ACE channels retain independent VALID/READY backpressure and immutable payload buffers.
+
+- ACE includes all required AW/W/B/AR/R/AC/CR/CD fields plus RACK and WACK; optional QoS, user, region, poison, trace, DVM, and barrier signals are excluded.
+
+- Fixed attributes: 32-bit address, 128-bit data/16-bit strobes, four beats, INCR, AxLEN=3, AxSIZE=4, Outer Shareable, write-back/read-write-allocate/modifiable. IDs are included but tied to zero under the single-outstanding profile.
+
+- Implemented master operations: ReadShared, ReadUnique, CleanUnique, WriteBack, and Evict. Implemented snoops: ReadShared, ReadUnique, CleanInvalid, and MakeInvalid. Other legal encodings raise a sticky protocol fault without state mutation.
+
+- ReadShared leaves dirty responsibility with the original owner, forwards a coherent copy, and sets IsShared=1 when another copy remains. E-to-S requires a snoop so the former owner loses stale unique permission.
+
+- ReadUnique invalidates other copies, transfers ownership, sets IsShared=0, and asserts Paserth teaes ts, ea te-ts /Obete  shYlrct-iD dahed C ycftano aentditadadiceameTAE,AYe ck re self-check/ILAwrkeerss tx r-ifpatdimsrieae segece ibatc tarevo-o toe gie, efcsg d Pe  om
+-r tercnRegnasgnecGsedfepat ae/atuifea puDpqess,amr,a.x 8-UnprhSnorcti-reuted rliT g,d if/afih.an_2ruls1.vcTehCviliao-tish iq/eckcabita# 6en aied iv Knler  t fcn terd mane c me
