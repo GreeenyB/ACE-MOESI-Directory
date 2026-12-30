@@ -166,11 +166,12 @@ module ace_l1d_agent #(
     reg                  p_need_refill;
     reg                  p_hit_kept;
     reg                  p_rerr;
-    reg                  p_rdirty;
     reg                  p_fetch_rdata;
+    reg                  aw_done_q;
+    reg                  p_reissue_ru;
 
     assign arid     = {ID_W{1'b0}};
-    assign arlen    = 8'd3;
+    assign arlen    = (arsnoop == ARSNOOP_CLEAN_UNIQUE) ? 8'd0 : 8'd3;
     assign arsize   = 3'd4;
     assign arburst  = 2'b01;
     assign arlock   = 1'b0;
@@ -178,7 +179,7 @@ module ace_l1d_agent #(
     assign arprot   = 3'b000;
     assign ardomain = DOMAIN_OUTER_SH;
     assign awid     = {ID_W{1'b0}};
-    assign awlen    = 8'd3;
+    assign awlen    = (awsnoop == AWSNOOP_EVICT) ? 8'd0 : 8'd3;
     assign awsize   = 3'd4;
     assign awburst  = 2'b01;
     assign awlock   = 1'b0;
@@ -285,8 +286,9 @@ module ace_l1d_agent #(
                         s_crresp_c  = 5'b01001;
                         s_send_cd_c = 1'b1;
                     end else if (s_hit_st_c == CL_E) begin
-                        // E->S: WasUnique=1, IsShared=1, DataTransfer=0
-                        s_crresp_c  = 5'b11000;
+                        // E->S: WasUnique=1, IsShared=1, PassDirty=0, DataTransfer=1 (ace-interface.md §5.3)
+                        s_crresp_c  = 5'b11001;
+                        s_send_cd_c = 1'b1;
                         s_next_st_c = CL_S;
                         s_upd_st_c  = 1'b1;
                     end else begin // CL_S
@@ -321,7 +323,7 @@ module ace_l1d_agent #(
     // Lock BRAM only on exact clock cycles where Master uses BRAM (never stall AC during bus waits)
     wire m_ram_busy_c = (m_state == M_CHK) || (m_state == M_HIT_RD0) || (m_state == M_HIT_RD) || (m_state == M_HIT_WR) ||
                         ((m_state == M_R_WAIT) && rvalid) || (m_state == M_RACK) ||
-                        ((m_state == M_AW_WAIT) && awvalid && awready && (awsnoop == AWSNOOP_WRITE_BACK)) ||
+                        ((m_state == M_AW_WAIT) && (awsnoop == AWSNOOP_WRITE_BACK)) ||
                         (m_state == M_WB_RD) || ((m_state == M_W_WAIT) && wready);
     assign acready    = (sn_state == SN_IDLE) && !m_ram_busy_c;
     wire sn_accept_c  = acvalid && acready;
@@ -329,10 +331,7 @@ module ace_l1d_agent #(
 
     // ---- Shared Single-Port Synchronous BRAM Multiplexing -----------------
     wire p_still_valid_c   = (p_cur_st_c != CL_I) && (p_cur_tag_c == p_tag);
-    wire cur_rdirty_c      = (m_beat == 2'd0) ? rresp[2] : p_rdirty;
-    wire cu_keep_data_c    = (arsnoop == ARSNOOP_CLEAN_UNIQUE) &&
-                             ((m_beat == 2'd0) ? (p_hit_kept && p_still_valid_c) : p_hit_kept) &&
-                             !cur_rdirty_c;
+    wire cu_keep_data_c    = (arsnoop == ARSNOOP_CLEAN_UNIQUE) && p_hit_kept && p_still_valid_c;
 
     reg [7:0]            ram_addr_c;
     reg [3:0]            ram_we_c;
@@ -361,10 +360,10 @@ module ace_l1d_agent #(
         end else if (m_state == M_HIT_RD0) begin
             ram_addr_c = {p_way, p_set, p_beat};
         end else if (m_state == M_R_WAIT) begin
-            ram_addr_c = {p_way, p_set, m_beat};
+            ram_addr_c = (arsnoop == ARSNOOP_CLEAN_UNIQUE) ? {p_way, p_set, p_beat} : {p_way, p_set, m_beat};
             if (rvalid && (rresp[1:0] == 2'b00)) begin
-                if (cu_keep_data_c) begin
-                    if ((p_op == 3'd2) && (m_beat == p_beat)) begin
+                if (arsnoop == ARSNOOP_CLEAN_UNIQUE) begin
+                    if (cu_keep_data_c && (p_op == 3'd2)) begin
                         ram_we_c = (4'b0001 << p_lane);
                         ram_w0_c = p_wdata;
                         ram_w1_c = p_wdata;
@@ -381,12 +380,9 @@ module ace_l1d_agent #(
                     end
                 end
             end
-            if (rvalid && rlast && (p_op == 3'd1) && cu_keep_data_c) begin
-                ram_addr_c = {p_way, p_set, p_beat};
-                ram_we_c   = 4'b0000;
-            end
-        end else if ((m_state == M_AW_WAIT) && awready && (awsnoop == AWSNOOP_WRITE_BACK)) begin
-            ram_addr_c = {p_way, p_set, 2'd0};
+        end else if ((m_state == M_CHK) && (((p_op == 3'd3) && m_hit && (m_hit_st_c == CL_M || m_hit_st_c == CL_O)) ||
+                                             ((p_op != 3'd3) && !m_hit && (m_vic_st_c == CL_M || m_vic_st_c == CL_O)))) begin
+            ram_addr_c = {((p_op == 3'd3) ? m_hit_way_c : m_vic_way_c), p_set, 2'd0};
         end else if ((m_state == M_W_WAIT) && wready && (m_beat != 2'd3)) begin
             ram_addr_c = {p_way, p_set, m_beat + 2'd1};
         end
@@ -479,18 +475,20 @@ module ace_l1d_agent #(
                 end
             end
         end else if ((m_state == M_R_WAIT) && rvalid && rlast) begin
-            if (rresp[1:0] == 2'b00) begin
-                st_we_c   = 1'b1;
-                tag_we_c  = 1'b1;
-                plru_we_c = 1'b1;
-                if (p_op == 3'd2)
-                    st_val_c = CL_M;
-                else if (p_op == 3'd1)
-                    st_val_c = (rresp[2] || (arsnoop == ARSNOOP_CLEAN_UNIQUE && p_hit_kept && (p_cur_st_c == CL_O))) ? CL_M : CL_E;
-                else
-                    st_val_c = rresp[3] ? CL_S : CL_E;
+            if (!p_rerr && (rresp[1:0] == 2'b00)) begin
+                if (arsnoop != ARSNOOP_CLEAN_UNIQUE || cu_keep_data_c) begin
+                    st_we_c   = 1'b1;
+                    tag_we_c  = 1'b1;
+                    plru_we_c = 1'b1;
+                    if (p_op == 3'd2)
+                        st_val_c = CL_M;
+                    else if (p_op == 3'd1)
+                        st_val_c = (rresp[2] || (arsnoop == ARSNOOP_CLEAN_UNIQUE && (p_cur_st_c == CL_O))) ? CL_M : CL_E;
+                    else
+                        st_val_c = rresp[3] ? CL_S : CL_E;
+                end
             end
-        end else if ((m_state == M_B_WAIT) && bvalid) begin
+        end else if ((m_state == M_B_WAIT) && bvalid && (bresp == 2'b00)) begin
             if (p_cur_st_c != CL_I) begin
                 st_we_c  = 1'b1;
                 st_val_c = CL_I;
@@ -523,8 +521,9 @@ module ace_l1d_agent #(
             p_need_refill <= 1'b0;
             p_hit_kept    <= 1'b0;
             p_rerr        <= 1'b0;
-            p_rdirty      <= 1'b0;
             p_fetch_rdata <= 1'b0;
+            aw_done_q     <= 1'b0;
+            p_reissue_ru  <= 1'b0;
 
             arvalid  <= 1'b0;
             araddr   <= {ADDR_WIDTH{1'b0}};
@@ -551,6 +550,8 @@ module ace_l1d_agent #(
                     p_hit_kept    <= 1'b0;
                     p_rerr        <= 1'b0;
                     p_fetch_rdata <= 1'b0;
+                    aw_done_q     <= 1'b0;
+                    p_reissue_ru  <= 1'b0;
                     if (cmd_valid && cmd_ready) begin
                         p_op    <= cmd_op;
                         p_addr  <= cmd_addr;
@@ -566,11 +567,14 @@ module ace_l1d_agent #(
                             cmd_done <= 1'b1;
                             m_state  <= M_IDLE;
                         end else begin
-                            p_way   <= m_hit_way_c;
-                            awvalid <= 1'b1;
-                            awaddr  <= {p_tag, p_set, {OFFSET_BITS{1'b0}}};
-                            awsnoop <= (m_hit_st_c == CL_M || m_hit_st_c == CL_O) ? AWSNOOP_WRITE_BACK : AWSNOOP_EVICT;
-                            m_state <= M_AW_WAIT;
+                            p_way     <= m_hit_way_c;
+                            awvalid   <= 1'b1;
+                            aw_done_q <= 1'b0;
+                            awaddr    <= {p_tag, p_set, {OFFSET_BITS{1'b0}}};
+                            awsnoop   <= (m_hit_st_c == CL_M || m_hit_st_c == CL_O) ? AWSNOOP_WRITE_BACK : AWSNOOP_EVICT;
+                            m_beat    <= 2'd0;
+                            // Decouple WriteBack WVALID from AWREADY (ARM IHI 0022H A3.3)
+                            m_state   <= (m_hit_st_c == CL_M || m_hit_st_c == CL_O) ? M_WB_RD : M_AW_WAIT;
                         end
                     end else if (m_hit) begin
                         p_way <= m_hit_way_c;
@@ -593,10 +597,12 @@ module ace_l1d_agent #(
                         p_way <= m_vic_way_c;
                         if (m_vic_st_c != CL_I) begin
                             p_need_refill <= 1'b1;
-                            awvalid <= 1'b1;
-                            awaddr  <= {m_vic_tag_c, p_set, {OFFSET_BITS{1'b0}}};
-                            awsnoop <= (m_vic_st_c == CL_M || m_vic_st_c == CL_O) ? AWSNOOP_WRITE_BACK : AWSNOOP_EVICT;
-                            m_state <= M_AW_WAIT;
+                            awvalid       <= 1'b1;
+                            aw_done_q     <= 1'b0;
+                            awaddr        <= {m_vic_tag_c, p_set, {OFFSET_BITS{1'b0}}};
+                            awsnoop       <= (m_vic_st_c == CL_M || m_vic_st_c == CL_O) ? AWSNOOP_WRITE_BACK : AWSNOOP_EVICT;
+                            m_beat        <= 2'd0;
+                            m_state       <= (m_vic_st_c == CL_M || m_vic_st_c == CL_O) ? M_WB_RD : M_AW_WAIT;
                         end else begin
                             arvalid <= 1'b1;
                             araddr  <= {p_tag, p_set, {OFFSET_BITS{1'b0}}};
@@ -635,18 +641,24 @@ module ace_l1d_agent #(
                     if (rvalid) begin
                         if (m_beat == 2'd0) begin
                             p_hit_kept <= (arsnoop == ARSNOOP_CLEAN_UNIQUE) && p_hit_kept && p_still_valid_c;
-                            p_rdirty   <= rresp[2];
                         end
                         if (rresp[1:0] != 2'b00)
                             p_rerr <= 1'b1;
 
-                        if (p_op == 3'd2) begin
+                        if (arsnoop == ARSNOOP_CLEAN_UNIQUE) begin
+                            if (rresp[1:0] == 2'b00 && cu_keep_data_c) begin
+                                if (p_op == 3'd2)
+                                    cmd_rdata <= p_wdata;
+                                else
+                                    p_fetch_rdata <= 1'b1;
+                            end else if (rresp[1:0] == 2'b00) begin
+                                // Late CleanUnique invalidated while waiting: reissue ReadUnique
+                                p_reissue_ru <= 1'b1;
+                            end
+                        end else if (p_op == 3'd2) begin
                             cmd_rdata <= p_wdata;
                         end else if (m_beat == p_beat) begin
-                            if (cu_keep_data_c)
-                                p_fetch_rdata <= 1'b1;
-                            else
-                                cmd_rdata <= rdata_word_c;
+                            cmd_rdata <= rdata_word_c;
                         end
 
                         if (rlast) begin
@@ -660,27 +672,36 @@ module ace_l1d_agent #(
                 end
 
                 M_RACK: begin
-                    if (p_fetch_rdata)
-                        cmd_rdata <= ram_word_c;
-                    cmd_err  <= p_rerr;
-                    cmd_done <= 1'b1;
-                    m_state  <= M_IDLE;
+                    if (p_reissue_ru && !p_rerr) begin
+                        p_reissue_ru <= 1'b0;
+                        p_hit_kept   <= 1'b0;
+                        arvalid      <= 1'b1;
+                        araddr       <= {p_tag, p_set, {OFFSET_BITS{1'b0}}};
+                        arsnoop      <= ARSNOOP_READ_UNIQUE;
+                        m_state      <= M_AR_WAIT;
+                    end else begin
+                        if (p_fetch_rdata)
+                            cmd_rdata <= ram_word_c;
+                        cmd_err  <= p_rerr;
+                        cmd_done <= 1'b1;
+                        m_state  <= M_IDLE;
+                    end
                 end
 
                 M_AW_WAIT: begin
-                    if (awready) begin
-                        awvalid <= 1'b0;
-                        m_beat  <= 2'd0;
-                        if (awsnoop == AWSNOOP_WRITE_BACK) begin
-                            m_state <= M_WB_RD;
-                        end else begin
-                            bready  <= 1'b1;
-                            m_state <= M_B_WAIT;
-                        end
+                    if (awvalid && awready) begin
+                        awvalid   <= 1'b0;
+                        aw_done_q <= 1'b1;
+                        bready    <= 1'b1;
+                        m_state   <= M_B_WAIT;
                     end
                 end
 
                 M_WB_RD: begin
+                    if (awvalid && awready) begin
+                        awvalid   <= 1'b0;
+                        aw_done_q <= 1'b1;
+                    end
                     wdata   <= {ram_q3, ram_q2, ram_q1, ram_q0};
                     wlast   <= (m_beat == 2'd3);
                     wvalid  <= 1'b1;
@@ -688,11 +709,19 @@ module ace_l1d_agent #(
                 end
 
                 M_W_WAIT: begin
+                    if (awvalid && awready) begin
+                        awvalid   <= 1'b0;
+                        aw_done_q <= 1'b1;
+                    end
                     if (wready) begin
                         wvalid <= 1'b0;
                         if (m_beat == 2'd3) begin
-                            bready  <= 1'b1;
-                            m_state <= M_B_WAIT;
+                            if (aw_done_q || (awvalid && awready)) begin
+                                bready  <= 1'b1;
+                                m_state <= M_B_WAIT;
+                            end else begin
+                                m_state <= M_AW_WAIT;
+                            end
                         end else begin
                             m_beat  <= m_beat + 2'd1;
                             m_state <= M_WB_RD;

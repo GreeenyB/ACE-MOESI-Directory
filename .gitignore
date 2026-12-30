@@ -1,8 +1,13 @@
 # Simulation work & wave artifacts
 sim/work/
+sim/work_soc/
 sim/transcript
 sim/*.wlf
 sim/*.vstf
+
+# Local handover archive (contains zip & node_modules)
+DA2_Core_Handover_20261230/
+DA2_Core_Handover_20261230.zip
 
 # Quartus database & bulky/binary reports (keep .qpf/.qsf/.sdc/.summary)
 verify/quartus/db/

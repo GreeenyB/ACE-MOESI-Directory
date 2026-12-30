@@ -1,0 +1,160 @@
+# Model Technology ModelSim ALTERA vlog 10.1d Compiler 2012.11 Nov  2 2012
+# -- Compiling module request_arbiter
+# -- Compiling module directory_table
+# -- Compiling module ace_directory_controller
+# -- Compiling module ALU
+# -- Compiling module AluDecoder
+# -- Compiling module BranchDecoder
+# -- Compiling module BTB
+# -- Compiling module BPU
+# -- Compiling module ControlUnit
+# -- Compiling module EX_MEM
+# -- Compiling module Extend
+# -- Compiling module HazardUnit_v2
+# -- Compiling module ID_EX
+# -- Compiling module IF_ID
+# -- Compiling module MainDecoder
+# -- Compiling module MEM_WB
+# -- Compiling module mux2_1
+# -- Compiling module data_mem
+# -- Compiling module PC
+# -- Compiling module PHT
+# -- Compiling module PIM
+# -- Compiling module RegFile
+# -- Compiling module RV32IA
+# -- Compiling module acc_cmp
+# -- Compiling module access
+# -- Compiling module amo_alu
+# -- Compiling module atomic_decoder
+# -- Compiling module fetch_pipe
+# -- Compiling module icache
+# -- Compiling module icache_controller
+# -- Compiling module plru
+# -- Compiling module ram
+# -- Compiling module tag_mem
+# -- Compiling module cache_replacement
+# -- Compiling module cache_L2
+# -- Compiling module cache_L2_controller
+# -- Compiling module l1d_ace_master
+# -- Compiling module l1d_atomic_bridge
+# -- Compiling module l1d_snoop
+# -- Compiling module l1d_victim_buffer
+# -- Compiling module mmio_bypass
+# -- Compiling module ace_core_tile
+# -- Compiling module rv32ia_ace_soc_top
+# -- Compiling module tb_rv32ia_ace_soc
+# 
+# Top level modules:
+# 	ram
+# 	tb_rv32ia_ace_soc
+# vsim -voptargs=+acc -onfinish stop work_soc.tb_rv32ia_ace_soc 
+# Loading work_soc.tb_rv32ia_ace_soc
+# Loading work_soc.rv32ia_ace_soc_top
+# Loading work_soc.ace_directory_controller
+# Loading work_soc.request_arbiter
+# Loading work_soc.directory_table
+# Loading work_soc.cache_L2
+# Loading work_soc.access
+# Loading work_soc.acc_cmp
+# Loading work_soc.cache_replacement
+# Loading work_soc.plru
+# Loading work_soc.PIM
+# Loading work_soc.cache_L2_controller
+# Loading work_soc.tag_mem
+# Loading work_soc.data_mem
+# Loading work_soc.ace_core_tile
+# Loading work_soc.RV32IA
+# Loading work_soc.BPU
+# Loading work_soc.BTB
+# Loading work_soc.PHT
+# Loading work_soc.BranchDecoder
+# Loading work_soc.HazardUnit_v2
+# Loading work_soc.PC
+# Loading work_soc.fetch_pipe
+# Loading work_soc.IF_ID
+# Loading work_soc.ControlUnit
+# Loading work_soc.MainDecoder
+# Loading work_soc.AluDecoder
+# Loading work_soc.atomic_decoder
+# Loading work_soc.RegFile
+# Loading work_soc.Extend
+# Loading work_soc.ID_EX
+# Loading work_soc.ALU
+# Loading work_soc.mux2_1
+# Loading work_soc.EX_MEM
+# Loading work_soc.MEM_WB
+# Loading work_soc.icache
+# Loading work_soc.icache_controller
+# Loading work_soc.mmio_bypass
+# Loading work_soc.l1d_ace_master
+# Loading work_soc.amo_alu
+# Loading work_soc.l1d_victim_buffer
+# Loading work_soc.l1d_atomic_bridge
+# Loading work_soc.l1d_snoop
+# ** Warning: (vsim-3017) ../rtl/cpu/icache.v(252): [TFMPC] - Too few port connections. Expected 35, found 31.
+# 
+#         Region: /tb_rv32ia_ace_soc/u_soc/G_CORE[0]/u_tile/u_icache/acc_cmp_inst
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_tag'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_index'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_word_off'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_byte_off'.
+# 
+# ** Warning: (vsim-3017) ../rtl/cpu/icache.v(252): [TFMPC] - Too few port connections. Expected 35, found 31.
+# 
+#         Region: /tb_rv32ia_ace_soc/u_soc/G_CORE[1]/u_tile/u_icache/acc_cmp_inst
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_tag'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_index'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_word_off'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_byte_off'.
+# 
+# ** Warning: (vsim-3017) ../rtl/cpu/icache.v(252): [TFMPC] - Too few port connections. Expected 35, found 31.
+# 
+#         Region: /tb_rv32ia_ace_soc/u_soc/G_CORE[2]/u_tile/u_icache/acc_cmp_inst
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_tag'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_index'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_word_off'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_byte_off'.
+# 
+# ** Warning: (vsim-3017) ../rtl/cpu/icache.v(252): [TFMPC] - Too few port connections. Expected 35, found 31.
+# 
+#         Region: /tb_rv32ia_ace_soc/u_soc/G_CORE[3]/u_tile/u_icache/acc_cmp_inst
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_tag'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_index'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_word_off'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/icache.v(252): [TFMPC] - Missing connection for port 's2_snoop_byte_off'.
+# 
+# ** Warning: (vsim-3017) ../rtl/cpu/cache_L2.v(377): [TFMPC] - Too few port connections. Expected 35, found 31.
+# 
+#         Region: /tb_rv32ia_ace_soc/u_soc/u_l2/acc_cmp_inst
+# ** Warning: (vsim-3722) ../rtl/cpu/cache_L2.v(377): [TFMPC] - Missing connection for port 's2_snoop_tag'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/cache_L2.v(377): [TFMPC] - Missing connection for port 's2_snoop_index'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/cache_L2.v(377): [TFMPC] - Missing connection for port 's2_snoop_word_off'.
+# 
+# ** Warning: (vsim-3722) ../rtl/cpu/cache_L2.v(377): [TFMPC] - Missing connection for port 's2_snoop_byte_off'.
+# 
+# [AR @ 519000] c=0 id=0 addr=0x00020000 snoop=0111 len=3 size=4 burst=01 dom=01
+# [AR @ 1119000] c=1 id=1 addr=0x00020000 snoop=0111 len=3 size=4 burst=01 dom=01
+# [AR @ 1481000] c=2 id=2 addr=0x00020000 snoop=0111 len=3 size=4 burst=01 dom=01
+# [AR @ 1869000] c=3 id=3 addr=0x00020000 snoop=0111 len=3 size=4 burst=01 dom=01
+# [AR @ 2306000] c=0 id=0 addr=0x00020000 snoop=0001 len=3 size=4 burst=01 dom=01
+# ================================================================
+# 4-CORE RV32IA ACE SOC TB: CYCLES=233 | CHECKSUM=40 | MASK=0xf | SNOOPS=4 | ERRORS=0
+# ================================================================
+# ** Note: $finish    : ../tb/system/tb_rv32ia_ace_soc.v(266)
+#    Time: 3106250 ps  Iteration: 1  Instance: /tb_rv32ia_ace_soc
+# Break in Module tb_rv32ia_ace_soc at ../tb/system/tb_rv32ia_ace_soc.v line 266
+# Stopped at ../tb/system/tb_rv32ia_ace_soc.v line 266 

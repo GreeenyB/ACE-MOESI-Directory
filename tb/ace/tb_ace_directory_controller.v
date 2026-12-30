@@ -280,10 +280,10 @@ module tb_ace_directory_controller;
                                     end else if (c_st[sc][sl] == 3'd4) begin // O -> O
                                         crresp[sc*5 +: 5] <= 5'b01001;
                                         sn_ph[sc]         <= 2'd1;
-                                    end else if (c_st[sc][sl] == 3'd1) begin // E -> S (clean, DT=0)
+                                    end else if (c_st[sc][sl] == 3'd1) begin // E -> S (clean, DT=1 per ace-interface.md §5.3)
                                         c_st[sc][sl]      <= 3'd3;
-                                        crresp[sc*5 +: 5] <= 5'b11000;
-                                        sn_ph[sc]         <= 2'd0;
+                                        crresp[sc*5 +: 5] <= 5'b11001;
+                                        sn_ph[sc]         <= 2'd1;
                                     end else begin // S -> S
                                         crresp[sc*5 +: 5] <= 5'b01000;
                                         sn_ph[sc]         <= 2'd0;
@@ -351,7 +351,7 @@ module tb_ace_directory_controller;
         input [8*64-1:0] msg;
         begin
             checks = checks + 1;
-            if (!cond) begin
+            if (cond !== 1'b1) begin
                 errs = errs + 1;
                 $display("[FAIL @ %0t] %0s", $time, msg);
             end
@@ -439,7 +439,7 @@ module tb_ace_directory_controller;
             awvalid[core]            = 1'b1;
             awid[core*ID_W +: ID_W]  = {ID_W{1'b0}};
             awaddr[core*32 +: 32]    = addr;
-            awlen[core*8 +: 8]       = 8'd3;
+            awlen[core*8 +: 8]       = (op == AWS_EV) ? 8'd0 : 8'd3;
             awsize[core*3 +: 3]      = 3'd4;
             awburst[core*2 +: 2]     = 2'b01;
             awlock[core]             = 1'b0;
@@ -539,9 +539,12 @@ module tb_ace_directory_controller;
         do_ar(2, 32'h0000_0040, ARS_RS, DOM_OSH, 8'd3, ln, rr);
         check(rr == 4'b1000, "3a: C2 reads Shared");
         prev_snoops = snoop_count;
-        do_ar(2, 32'h0000_0040, ARS_CU, DOM_OSH, 8'd3, ln, rr);
-        check(rr == 4'b0000 && (snoop_count == prev_snoops + 2), "3b: CleanUnique invalidated 2 peers via MakeInvalid");
+        do_ar(2, 32'h0000_0040, ARS_CU, DOM_OSH, 8'd0, ln, rr);
+        check(rr == 4'b0000 && (snoop_count == prev_snoops + 2), "3b: CleanUnique (AxLEN=0) invalidated 2 peers via MakeInvalid");
         check(last_acsnoop[0] == ACS_MI && last_acsnoop[1] == ACS_MI, "3b: AC MakeInvalid used");
+        // Late CleanUnique (C3 not in sharers) -> benign 1-beat OKAY no-op, preserves C2 ownership
+        do_ar(3, 32'h0000_0040, ARS_CU, DOM_OSH, 8'd0, ln, rr);
+        check(rr == 4'b0000 && !protocol_fault, "3b+: Late CleanUnique returns benign OKAY no-op");
         // C2 writes locally in M (dirty = 0xCAFE_BEEF_...)
         s_idx = find_slot(2, 32'h0040);
         c_st[2][s_idx] = 3'd2;

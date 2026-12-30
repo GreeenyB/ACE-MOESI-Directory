@@ -14,6 +14,8 @@ module ace_directory_controller #(
     parameter STRB_WIDTH  = 16,
     parameter ID_W        = 1,
     parameter OFFSET_BITS = 6,
+    parameter [1:0] DOMAIN_SH = 2'b10,
+    parameter [0:0] RRESP_PASS_DIRTY = 1'b1,
     parameter ENTRIES     = 64 * NUM_CORES,
     parameter SETS        = ENTRIES / 4,
     parameter INDEX_BITS  = ((SETS > 1   ? 1 : 0) + (SETS > 2   ? 1 : 0) + (SETS > 4   ? 1 : 0) +
@@ -129,7 +131,7 @@ module ace_directory_controller #(
     localparam [1:0] AXI_RESP_OKAY         = 2'b00;
     localparam [1:0] AXI_RESP_SLVERR       = 2'b10;
 
-    // ---- FSM States (13 states, 4-bit) -------------------------------------
+    // ---- FSM States (15 states, 4-bit) -------------------------------------
     localparam [3:0] S_IDLE      = 4'd0;
     localparam [3:0] S_W_WAIT    = 4'd1;
     localparam [3:0] S_LOOKUP    = 4'd2;
@@ -151,6 +153,7 @@ module ace_directory_controller #(
     // ---- Transaction Context ----------------------------------------------
     reg [NUM_CORES-1:0]  req_core_oh;
     reg [OWNER_W-1:0]    req_core_idx;
+    reg [ID_W-1:0]       req_id_reg;
     reg [ADDR_WIDTH-1:0] req_addr_reg;
     reg [3:0]            req_arsnoop_reg;
     reg [2:0]            req_awsnoop_reg;
@@ -296,11 +299,10 @@ module ace_directory_controller #(
         end
     end
 
-    wire fixed_ok_c = (arb_id_c == {ID_W{1'b0}}) &&
-                      (arb_len_c == 8'd3) && (arb_size_c == 3'd4) &&
+    wire fixed_ok_c = (arb_size_c == 3'd4) &&
                       (arb_burst_c == 2'b01) && !arb_lock_c &&
                       (arb_cache_c == CACHE_WB_RWA) &&
-                      (arb_domain_c == DOMAIN_OUTER_SH) &&
+                      (arb_domain_c == DOMAIN_SH) &&
                       (arb_addr_c[OFFSET_BITS-1:0] == {OFFSET_BITS{1'b0}});
 
     wire ar_op_ok_c = (arb_arsnoop_c == ARSNOOP_READ_SHARED) ||
@@ -308,7 +310,10 @@ module ace_directory_controller #(
                       (arb_arsnoop_c == ARSNOOP_CLEAN_UNIQUE);
     wire aw_op_ok_c = (arb_awsnoop_c == AWSNOOP_WRITE_BACK) ||
                       (arb_awsnoop_c == AWSNOOP_EVICT);
-    wire req_ok_c   = fixed_ok_c && (arb_is_aw_c ? aw_op_ok_c : ar_op_ok_c);
+    wire len_ok_c   = arb_is_aw_c
+                      ? ((arb_awsnoop_c == AWSNOOP_EVICT) ? (arb_len_c == 8'd0) : (arb_len_c == 8'd3))
+                      : ((arb_arsnoop_c == ARSNOOP_CLEAN_UNIQUE) ? (arb_len_c == 8'd0) : (arb_len_c == 8'd3));
+    wire req_ok_c   = fixed_ok_c && len_ok_c && (arb_is_aw_c ? aw_op_ok_c : ar_op_ok_c);
 
     // ---- 4-Way Sparse Directory Instance ----------------------------------
     wire                  dir_hit;
@@ -366,21 +371,23 @@ module ace_directory_controller #(
     assign arready_o = (state == S_IDLE && arb_grant_valid && !(arb_grant & awvalid_i)) ? (arb_grant & arvalid_i) : {NUM_CORES{1'b0}};
     assign wready_o  = (state == S_W_WAIT) ? req_core_oh : {NUM_CORES{1'b0}};
 
-    wire rlast_beat_c = (beat_cnt == (tx_fault ? req_len_reg : 8'd3));
+    wire is_clean_unique = !req_is_aw && (req_arsnoop_reg == ARSNOOP_CLEAN_UNIQUE);
+    wire rlast_beat_c = (beat_cnt == (tx_fault ? req_len_reg : (is_clean_unique ? 8'd0 : 8'd3)));
     assign rvalid_o = (state == S_R_RESP) ? req_core_oh : {NUM_CORES{1'b0}};
     assign rlast_o  = (state == S_R_RESP && rlast_beat_c) ? req_core_oh : {NUM_CORES{1'b0}};
     assign bvalid_o = (state == S_B_RESP) ? req_core_oh : {NUM_CORES{1'b0}};
 
     wire [3:0] rresp_val_c = tx_fault ? {2'b00, AXI_RESP_SLVERR}
-                                      : {tx_is_shared, tx_pass_dirty, AXI_RESP_OKAY};
+                                      : (is_clean_unique ? {2'b00, AXI_RESP_OKAY}
+                                                         : {tx_is_shared, tx_pass_dirty, AXI_RESP_OKAY});
     wire [1:0] bresp_val_c = tx_fault ? AXI_RESP_SLVERR : AXI_RESP_OKAY;
-    wire [DATA_WIDTH-1:0] rdata_beat_c = tx_fault ? {DATA_WIDTH{1'b0}} : line_buf[beat_cnt[1:0]];
+    wire [DATA_WIDTH-1:0] rdata_beat_c = (tx_fault || is_clean_unique) ? {DATA_WIDTH{1'b0}} : line_buf[beat_cnt[1:0]];
 
     genvar g;
     generate
         for (g = 0; g < NUM_CORES; g = g + 1) begin : G_RESP
-            assign rid_o[g*ID_W +: ID_W]             = {ID_W{1'b0}};
-            assign bid_o[g*ID_W +: ID_W]             = {ID_W{1'b0}};
+            assign rid_o[g*ID_W +: ID_W]             = req_id_reg;
+            assign bid_o[g*ID_W +: ID_W]             = req_id_reg;
             assign rdata_o[g*DATA_WIDTH +: DATA_WIDTH] = rdata_beat_c;
             assign rresp_o[g*4 +: 4]                 = rresp_val_c;
             assign bresp_o[g*2 +: 2]                 = bresp_val_c;
@@ -412,6 +419,7 @@ module ace_directory_controller #(
             state            <= S_IDLE;
             req_core_oh      <= {NUM_CORES{1'b0}};
             req_core_idx     <= {OWNER_W{1'b0}};
+            req_id_reg       <= {ID_W{1'b0}};
             req_addr_reg     <= {ADDR_WIDTH{1'b0}};
             req_arsnoop_reg  <= 4'd0;
             req_awsnoop_reg  <= 3'd0;
@@ -460,6 +468,7 @@ module ace_directory_controller #(
                     if (arb_grant_valid) begin
                         req_core_oh     <= arb_grant;
                         req_core_idx    <= arb_core_idx_c;
+                        req_id_reg      <= arb_id_c;
                         req_addr_reg    <= arb_addr_c;
                         req_arsnoop_reg <= arb_arsnoop_c;
                         req_awsnoop_reg <= arb_awsnoop_c;
@@ -606,8 +615,7 @@ module ace_directory_controller #(
                                 end
                             end
 
-                            ARSNOOP_READ_UNIQUE,
-                            ARSNOOP_CLEAN_UNIQUE: begin
+                            ARSNOOP_READ_UNIQUE: begin
                                 tx_is_shared  <= 1'b0;
                                 tx_pass_dirty <= 1'b0;
                                 n_valid       <= 1'b1;
@@ -616,15 +624,14 @@ module ace_directory_controller #(
                                 n_owner_id    <= req_core_idx;
 
                                 if (!dir_hit || recall_done) begin
-                                    need_mem_rd     <= 1'b1;
-                                    state           <= S_MEM_REQ;
+                                    need_mem_rd <= 1'b1;
+                                    state       <= S_MEM_REQ;
                                 end else begin
-                                    need_mem_rd <= (req_arsnoop_reg == ARSNOOP_READ_UNIQUE) ||
-                                                   !( |(dir_sel_sharers & req_core_oh) );
+                                    need_mem_rd <= 1'b1;
                                     if (dir_sel_owner_valid && (dir_sel_owner_id != req_core_idx)) begin
                                         snoop_owner_pend <= 1'b1;
                                         snoop_owner_id   <= dir_sel_owner_id;
-                                        snoop_owner_op   <= (req_arsnoop_reg == ARSNOOP_READ_UNIQUE) ? ACSNOOP_READ_UNIQUE : ACSNOOP_CLEAN_INVALID;
+                                        snoop_owner_op   <= ACSNOOP_READ_UNIQUE;
                                         snoop_inv_mask   <= dir_other_sharers & ~dir_dir_owner_oh;
                                         snoop_inv_op     <= ACSNOOP_MAKE_INVALID;
                                         state            <= S_SNOOP_REQ;
@@ -633,8 +640,38 @@ module ace_directory_controller #(
                                         snoop_inv_mask   <= dir_other_sharers;
                                         snoop_inv_op     <= ACSNOOP_MAKE_INVALID;
                                         state            <= S_SNOOP_REQ;
-                                    end else if ((req_arsnoop_reg == ARSNOOP_READ_UNIQUE) || !( |(dir_sel_sharers & req_core_oh) )) begin
+                                    end else begin
                                         state <= S_MEM_REQ;
+                                    end
+                                end
+                            end
+
+                            ARSNOOP_CLEAN_UNIQUE: begin
+                                // ARM IHI 0022E / ace-interface.md: AxLEN=0, 1-beat R (IsShared=0, PassDirty=0).
+                                // Late CleanUnique (requester no longer in sharers) completes as benign OKAY no-op.
+                                tx_is_shared  <= 1'b0;
+                                tx_pass_dirty <= 1'b0;
+                                need_mem_rd   <= 1'b0;
+                                if (!dir_hit || !( |(dir_sel_sharers & req_core_oh) )) begin
+                                    skip_dir_upd <= 1'b1;
+                                    state        <= S_R_RESP;
+                                end else begin
+                                    n_valid       <= 1'b1;
+                                    n_sharers     <= req_core_oh;
+                                    n_owner_valid <= 1'b1;
+                                    n_owner_id    <= req_core_idx;
+                                    if (dir_sel_owner_valid && (dir_sel_owner_id != req_core_idx)) begin
+                                        snoop_owner_pend <= 1'b1;
+                                        snoop_owner_id   <= dir_sel_owner_id;
+                                        snoop_owner_op   <= ACSNOOP_CLEAN_INVALID;
+                                        snoop_inv_mask   <= dir_other_sharers & ~dir_dir_owner_oh;
+                                        snoop_inv_op     <= ACSNOOP_MAKE_INVALID;
+                                        state            <= S_SNOOP_REQ;
+                                    end else if (dir_other_sharers != {NUM_CORES{1'b0}}) begin
+                                        snoop_owner_pend <= 1'b0;
+                                        snoop_inv_mask   <= dir_other_sharers;
+                                        snoop_inv_op     <= ACSNOOP_MAKE_INVALID;
+                                        state            <= S_SNOOP_REQ;
                                     end else begin
                                         state <= S_DIR_UPD;
                                     end
@@ -699,13 +736,24 @@ module ace_directory_controller #(
                                 n_owner_valid <= 1'b0;
                                 n_owner_id    <= {OWNER_W{1'b0}};
                             end
-                        end else begin // ReadUnique / CleanUnique
+                        end else if (req_arsnoop_reg == ARSNOOP_CLEAN_UNIQUE) begin
+                            // Dirty CD from snooped owner is written back to backing memory (RRESP stays 0000).
+                            if (sel_crresp_c[0]) begin
+                                data_from_snoop <= 1'b1;
+                                if (sel_crresp_c[2])
+                                    need_mem_wr <= 1'b1;
+                            end
+                        end else begin // ReadUnique
                             if (sel_crresp_c[0]) begin
                                 data_from_snoop <= 1'b1;
                                 need_mem_rd     <= 1'b0;
                             end
-                            if (sel_crresp_c[2])
-                                tx_pass_dirty <= 1'b1;
+                            if (sel_crresp_c[2]) begin
+                                if (RRESP_PASS_DIRTY)
+                                    tx_pass_dirty <= 1'b1;
+                                else
+                                    need_mem_wr   <= 1'b1; // flush dirty CD to L2 (ace-interface.md §6.2)
+                            end
                         end
 
                         if (sel_crresp_c[0]) begin
